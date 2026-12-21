@@ -33,11 +33,13 @@ class ActionProcessor:
 
         if not isinstance(data, dict):
             raise ActionResponseError("Model response must be a JSON object.")
+        
         if not isinstance(data.get("message"), str):
             raise ActionResponseError('Response field "message" must be a string.')
 
-        actions = data.get("actions")
-        if actions and not isinstance(actions, list):
+        actions = data.get("actions", [])
+        
+        if not isinstance(actions, list):
             raise ActionResponseError('Response field "actions" must be a list.')
 
         required_fields = {
