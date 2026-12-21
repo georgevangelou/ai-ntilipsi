@@ -37,7 +37,7 @@ class ActionProcessor:
             raise ActionResponseError('Response field "message" must be a string.')
 
         actions = data.get("actions")
-        if not isinstance(actions, list):
+        if actions and not isinstance(actions, list):
             raise ActionResponseError('Response field "actions" must be a list.')
 
         required_fields = {
