@@ -2,6 +2,7 @@ import re
 import json
 import asyncio
 import difflib
+import os
 from typing import Any, Dict, List, Union
 from prompt_toolkit import prompt
 from rich import print as rich_print
@@ -43,10 +44,11 @@ class ActionProcessor:
             raise ActionResponseError('Response field "actions" must be a list.')
 
         required_fields = {
-            "read": {"filename"},
-            "write": {"filename", "content"},
-            "patch": {"filename", "search", "replace"},
-            "delete": {"filename"},
+            "read": {"path"},
+            "write": {"path", "content"},
+            "patch": {"path", "search", "replace"},
+            "delete": {"path"},
+            "read_dir": {"path"},
         }
         for index, action in enumerate(actions):
             if not isinstance(action, dict):
@@ -66,13 +68,13 @@ class ActionProcessor:
                     f"field(s): {', '.join(sorted(missing))}."
                 )
 
-            filename = action["filename"]
+            filename = action["path"]
             if not isinstance(filename, str) or not filename.strip():
                 raise ActionResponseError(
-                    f"Action {index + 1} field \"filename\" must be a non-empty string."
+                    f"Action {index + 1} field \"path\" must be a non-empty string."
                 )
 
-            for field in required_fields[action_type] - {"filename"}:
+            for field in required_fields[action_type] - {"path"}:
                 value = action[field]
                 if field in {"search", "replace"} and isinstance(value, list):
                     if not all(isinstance(line, str) for line in value):
@@ -94,23 +96,34 @@ class ActionProcessor:
 
         for action in data["actions"]:
             action_type = action["type"]
-            filename = action["filename"]
+            path = action["path"]
             if action_type == "read":
                 try:
-                    content = self.fm.read_file(filename)
-                    rich_print(f"[green]> Read: {filename}[/green]")
+                    content = self.fm.read_file(path)
+                    rich_print(f"[green]> Read: {path}[/green]")
                     results.append({
                         "type": "read_success",
-                        "filename": filename,
+                        "path": path,
                         "content": content,
                         "status": (
-                            f"Successfully read {filename}. "
+                            f"Successfully read {path}. "
                             f"Content length: {len(content)} chars."
                         )
                     })
                 except Exception as error:
                     rich_print(f"[red][ERROR] {error}[/red]")
-                    results.append(f"Error reading {filename}: {error}")
+                    results.append(f"Error reading {path}: {error}")
+            elif action_type == "read_dir":
+                try:
+                    files = os.listdir(path)
+                    rich_print(
+                        f"[green][SYSTEM] Found in '{path}' following items: "
+                        f"{files}[/green]"
+                    )
+                    results.append(f"Successfully found files/dirs: {files}")
+                except Exception as error:
+                    rich_print(f"[red][ERROR] {error}[/red]")
+                    results.append(f"Error reading {path}: {error}")
             else:
                 pending_actions.append(action)
 
@@ -122,7 +135,7 @@ class ActionProcessor:
             for action in pending_actions:
                 rich_print(
                     f"  - {action['type'].capitalize()} targeting: "
-                    f"{action['filename']}"
+                    f"{action['path']}"
                 )
 
             user_choice = await asyncio.to_thread(
@@ -131,7 +144,7 @@ class ActionProcessor:
             if bypass_permissions or user_choice.lower().strip() in ["y", "yes"]:
                 for action in pending_actions:
                     action_type = action["type"]
-                    filename = action["filename"]
+                    filename = action["path"]
                     try:
                         if action_type == "write":
                             path = self.fm.write_file(filename, action["content"])

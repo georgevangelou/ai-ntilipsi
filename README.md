@@ -3,7 +3,7 @@
 A terminal-based AI assistant with local filesystem integration and model switching.
 
 ## Features
-- **File Interaction**: Read, write, patch, and delete files using a secure sandbox.
+- **File Interaction**: Read, write, patch, and delete files and read directory contents using a secure sandbox.
 - **Model Switching**: Easily switch between different models (fast, default, strong).
 - **Context Awareness**: Maintains conversation history and respects token limits.
 - **Action Processing**: Parses structured JSON responses to perform file operations.

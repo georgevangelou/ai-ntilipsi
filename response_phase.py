@@ -47,7 +47,7 @@ class ResponsePhaseTracker:
                     if self._pending_key == "message":
                         self.phase = "message"
                     elif self._pending_key in {
-                        "actions", "type", "filename", "search", "replace"
+                        "actions", "type", "path", "search", "replace"
                     }:
                         self.phase = "actions"
                     elif self._pending_key == "content":
