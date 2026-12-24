@@ -68,5 +68,6 @@ CONFIG = load_config()
 FAST_MODEL = CONFIG['models']['fast']
 DEFAULT_MODEL = CONFIG['models']['default']
 STRONG_MODEL = CONFIG['models'].get('strong', DEFAULT_MODEL)
+MAX_MODEL = CONFIG['models'].get('max', DEFAULT_MODEL)
 TOKEN_LIMIT = CONFIG['settings']['token_limit']
 IGNORED_DIRS = CONFIG['settings'].get('ignored_dirs', [])

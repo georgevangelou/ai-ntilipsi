@@ -2,7 +2,8 @@ models:
   fast: "qwen3.5:4b-mlx"
   default: "qwen3.5:4b"
   strong: "gemma4:12b-mlx"
+  max: "gemma4:26b-mlx"
 
 settings:
-  token_limit: 64000
+  token_limit: 128000
   user_prompt_history_file: "user_prompt.history"

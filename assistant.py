@@ -13,7 +13,7 @@ from rich import table
 from rich.panel import Panel
 
 # Local component imports
-from config_manager import CONFIG, FAST_MODEL, DEFAULT_MODEL, STRONG_MODEL, TOKEN_LIMIT, logger
+from config_manager import CONFIG, FAST_MODEL, DEFAULT_MODEL, STRONG_MODEL, MAX_MODEL, TOKEN_LIMIT, logger
 from file_manager import FileManager
 from chat_history import ChatHistory
 from ollama_client import OllamaClient, OllamaClientError
@@ -47,7 +47,7 @@ class Assistant:
         self.attach_pattern = re.compile(r'@([a-zA-Z0-9_\-\.\/]+)')
         
         self.commands = ['/stats', '/clear', '/help', '/default',
-            '/fast', '/strong', '/ls_dir', '/self', '/exit',
+            '/fast', '/strong', '/max', '/ls_dir', '/self', '/exit',
             '/model', '/pure', '/diff', '/limit', '/think_on', '/think_off', '/allow_all', '/allow_auto'
         ]
         self.completer = UnifiedCompleter(self.commands, self.file_manager)
@@ -165,7 +165,8 @@ class Assistant:
 - /default          Switch to default structural mapping
 - /fast             Switch to swift execution layout
 - /strong           Switch to deep inference layout
-- /diff            Toggle full patch diff output
+- /max              Switch to max inference layout
+- /diff             Toggle full patch diff output
 - /ls_dir           List all target contents recursively
 - /self             Inject active orchestration workspace context
 - @filename         Bind target resource context array
@@ -173,11 +174,13 @@ class Assistant:
             """)
             to_return = CONTINUE
 
-        elif cmd in ["/default", "/fast", "/strong"]:
+        elif cmd in ["/default", "/fast", "/strong", "/max"]:
             if cmd == "/fast":
                 self.model = FAST_MODEL
             elif cmd == "/strong":
                 self.model = STRONG_MODEL
+            elif cmd == "/max":
+                self.model = MAX_MODEL
             else:
                 self.model = DEFAULT_MODEL
             rich_print(f"[green]Active runtime model targets updated: {self.model}[/green]")
