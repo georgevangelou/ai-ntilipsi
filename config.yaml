@@ -1,6 +1,7 @@
 models:
   fast: "qwen3.5:4b-mlx"
-  default: "qwen3.5:4b"
+  # default: "qwen3.5:4b"
+  default: "gemma4:e4b-mlx"
   strong: "gemma4:12b-mlx"
   max: "gemma4:26b-mlx"
 
