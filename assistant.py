@@ -47,7 +47,7 @@ class Assistant:
         
         self.commands = ['/stats', '/clear', '/help', '/default', 
             '/fast', '/strong', '/max', '/ls_dir', '/self', '/exit', 
-            '/model', '/pure', '/diff', '/limit', '/think_on', '/think_off', '/allow_all', '/allow_auto'
+            '/model', '/pure', '/diff', '/limit', '/think', '/no_think', '/allow_all', '/allow_auto'
         ]
         self.completer = UnifiedCompleter(self.commands, self.file_manager)
         
@@ -194,13 +194,13 @@ class Assistant:
             rich_print(f"[green]Full patch diffs {state}.[/green]")
             to_return = CONTINUE
 
-        elif cmd == "/think_off":
+        elif cmd == "/no_think":
             self.is_thinking_allowed = False
             rich_print("[green]Thinking disabled. The model will be instructed to skip its internal reasoning process.[/green]")
             # We can also check if the model supports a specific flag, but for now, we'll rely on instructions.
             to_return = CONTINUE
 
-        elif cmd == "/think_on":
+        elif cmd == "/think":
             self.is_thinking_allowed = True
             rich_print("[green]Thinking enabled. The model can use its internal reasoning process.[/green]")
             to_return = CONTINUE
