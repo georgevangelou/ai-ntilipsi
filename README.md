@@ -18,7 +18,6 @@ A terminal-based AI assistant with local filesystem integration and model switch
 - `/model <name>` - Set custom model
 - `/pure` - Disable system prompt
 - `/diff` - Toggle full patch diff output
-- `/self` - Inject active workspace context
 - `/ls_dir` - List directory contents
 - `@filename` - Attach file context
 - `Alt+Enter` - Insert newline for multi-line input

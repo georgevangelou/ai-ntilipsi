@@ -46,7 +46,7 @@ class Assistant:
         self.attach_pattern = re.compile(r'@([a-zA-Z0-9_\-\.\/]+)')
         
         self.commands = ['/stats', '/clear', '/help', '/default', 
-            '/fast', '/strong', '/max', '/ls_dir', '/self', '/exit', 
+            '/fast', '/strong', '/max', '/ls_dir', '/exit', 
             '/model', '/pure', '/diff', '/limit', '/think', '/no_think', '/allow_all', '/allow_auto'
         ]
         self.completer = UnifiedCompleter(self.commands, self.file_manager)
@@ -167,7 +167,6 @@ class Assistant:
 - /max              Switch to max inference layout
 - /diff             Toggle full patch diff output
 - /ls_dir           List all target contents recursively
-- /self             Inject active orchestration workspace context
 - @filename         Bind target resource context array
 - Alt+Enter         Insert newline for multi-line copy/pasting
             """)
@@ -225,18 +224,6 @@ class Assistant:
             rich_print(f"[green]Read file list from current directory.[/green]")
             for f in file_list: 
                 rich_print(f"  - [cyan]{f}[/cyan]")
-            to_return = CONTINUE
-
-        elif cmd == "/self":
-            try:
-                content = Path(__file__).read_text(encoding="utf-8")
-                self.history.add_context(
-                    f"=== ATTACHED FILE CONTEXT [self] ===\n{content}\n===",
-                    defer_until_next_user=True,
-                )
-                rich_print(f"[green]Bound orchestration layer source successfully.[/green]")
-            except Exception as e:
-                rich_print(f"[red]Error parsing runtime package: {e}[/red]")
             to_return = CONTINUE
 
         elif cmd == "/allow_all":
