@@ -11,16 +11,15 @@ from rich import print as rich_print
 from rich.status import Status
 from rich import table
 from rich.panel import Panel
+from typing import Tuple
 
 # Local component imports
-from config_manager import CONFIG, MODELS, TOKEN_LIMIT, logger
+from config_manager import CONFIG, MODELS, TOKEN_LIMIT, logger, SYSTEM_PROMPT
 from file_manager import FileManager
 from chat_history import ChatHistory
 from ollama_client import OllamaClient, OllamaClientError
 from action_processor import ActionProcessor, ActionResponseError
 from autocomplete import UnifiedCompleter
-from config_manager import SYSTEM_PROMPT
-from typing import Tuple
 from response_phase import ResponsePhaseTracker
 
 NONE = "NONE"
@@ -95,69 +94,86 @@ class Assistant:
             except Exception as e:
                 rich_print(f"[red]Error linking {file_path_str}: {e}[/red]")
 
-    def is_option_in_command(self, prompt: str, option: str):
-        # Check if option exists in prompt
-        normalized_prompt = prompt.lower()
-        normalized_option = option.lower()
-        if not (
-            normalized_prompt == normalized_option
-            or (normalized_option + ' ') in normalized_prompt
-            or normalized_prompt.endswith(normalized_option)
-        ):
+    def _extract_option(self, prompt: str, option: str) -> Tuple[bool, str]:
+        """Returns (True, stripped_prompt) if option is found, else (False, prompt)."""
+        pattern = re.compile(re.escape(option), re.IGNORECASE)
+        if not pattern.search(prompt):
             return False, prompt
         
-        # Remove the option from prompt
-        if normalized_prompt == normalized_option:
-            remaining = ''
-        elif (normalized_option + ' ') in normalized_prompt:
-            index = normalized_prompt.index(normalized_option + ' ')
-            remaining = prompt[:index] + prompt[index + len(option) + 1:]
-        else:
-            remaining = prompt[:-len(option)]
-        
-        return True, remaining
-
+        stripped = pattern.sub('', prompt).strip()
+        return True, stripped
 
     def handle_commands(self, cmd: str, user_input: str) -> Tuple[str, bool]:
-        to_return = NONE
-
+        """Dispatches commands to their respective handlers."""
         if cmd == "/exit":
             return BREAK, True
-        
-        is_pure, cmd = self.is_option_in_command(cmd, "/pure")
+
+        # Check for /pure first
+        is_pure, remaining_cmd = self._extract_option(cmd, "/pure")
         attach_system_prompt = not is_pure
+        
         if is_pure:
             rich_print("[dim]No system context will be attached to this prompt.[/dim]")
-            if cmd == '':
+            # If there's nothing left after stripping /pure, we stop here
+            if not remaining_cmd.strip():
                 rich_print("[yellow]No user prompt added.[/yellow]")
-                to_return = CONTINUE
+                return CONTINUE, attach_system_prompt
+            # Update cmd to the stripped version for further dispatching
+            cmd = remaining_cmd.strip()
 
-        elif cmd == "/stats":
-            params, ctx = OllamaClient.get_stats(self.model)
-            tokens_used = self.history.get_token_count()
-            t = table.Table(
-                title="Model Statistics",
-                box=None,
-                border_style="blue"
-            )
-            t.add_column("Category", style="bold")
-            t.add_column("Value", style="cyan")
-            t.add_row("Model Name", self.model)
-            t.add_row("Parameters", params)
-            t.add_row("Token Window Limit", ctx)
-            t.add_row("Imposed Token Limit", str(self.history.get_limit()))
-            t.add_row("Tokens Currently Used", str(tokens_used))
-            rich_print(t)
-            to_return = CONTINUE
+        # Dispatch map for standard commands
+        dispatch = {
+            "/stats": self._cmd_stats,
+            "/clear": self._cmd_clear,
+            "/help": self._cmd_help,
+            "/ls_dir": self._cmd_ls_dir,
+            "/no_think": self._cmd_no_think,
+            "/think": self._cmd_think,
+            "/allow_all": self._cmd_allow_all,
+            "/allow_auto": self._cmd_allow_auto,
+            "/diff": self._cmd_diff,
+        }
+
+        # Handle special cases
+        if cmd.startswith("/") and (cmd[1:] in MODELS.list_keys()):
+            return self._cmd_model_switch(cmd), attach_system_prompt
         
-        elif self.is_option_in_command(cmd, "/clear")[0]:
-            self.history.clear()
-            self._save_history()
-            rich_print("[dim]Context reset to base configuration environment parameters.[/dim]")
-            to_return = CONTINUE
+        if cmd.startswith("/model"):
+            return self._cmd_model_set(user_input), attach_system_prompt
 
-        elif cmd == "/help":
-            rich_print("""
+        if self._extract_option(cmd, "/limit")[0]:
+            return self._cmd_limit(user_input), attach_system_prompt
+
+        # Standard dispatch
+        handler = dispatch.get(cmd)
+        if handler:
+            result = handler()
+            return result, attach_system_prompt
+
+        return NONE, attach_system_prompt
+
+    def _cmd_stats(self):
+        params, ctx = OllamaClient.get_stats(self.model)
+        tokens_used = self.history.get_token_count()
+        t = table.Table(title="Model Statistics", box=None, border_style="blue")
+        t.add_column("Category", style="bold")
+        t.add_column("Value", style="cyan")
+        t.add_row("Model Name", self.model)
+        t.add_row("Parameters", params)
+        t.add_row("Token Window Limit", ctx)
+        t.add_row("Imposed Token Limit", str(self.history.get_limit()))
+        t.add_row("Tokens Currently Used", str(tokens_used))
+        rich_print(t)
+        return CONTINUE
+
+    def _cmd_clear(self):
+        self.history.clear()
+        self._save_history()
+        rich_print("[dim]Context reset to base configuration environment parameters.[/dim]")
+        return CONTINUE
+
+    def _cmd_help(self):
+        rich_print("""
             [yellow]--- Core Terminal Directory Control Matrix ---[/yellow]
 - /stats            Inspect base parameter constraints
 - /clear            Wipe dynamic runtime memory array
@@ -170,73 +186,68 @@ class Assistant:
 - @filename         Bind target resource context array
 - Alt+Enter         Insert newline for multi-line copy/pasting
             """)
-            to_return = CONTINUE
+        return CONTINUE
 
-        elif cmd.startswith("/") and (cmd[1:] in MODELS.list_keys() or cmd == "/default"):
-            key = "default" if cmd == "/default" else cmd[1:]
-            self.model = MODELS.get(key)
-            rich_print(f"[green]Active runtime model targets updated: {self.model}[/green]")
-            to_return = CONTINUE
+    def _cmd_model_switch(self, cmd):
+        key = "default" if cmd == "/default" else cmd[1:]
+        self.model = MODELS.get(key)
+        rich_print(f"[green]Active runtime model targets updated: {self.model}[/green]")
+        return CONTINUE
 
-        elif cmd.startswith("/model"):
-            parts = user_input.split()
-            if len(parts) > 1:
-                self.model = parts[1]
-                rich_print(f"Switched model pointer: {self.model}")
-            to_return = CONTINUE
+    def _cmd_model_set(self, user_input):
+        parts = user_input.split()
+        if len(parts) > 1:
+            self.model = parts[1]
+            rich_print(f"Switched model pointer: {self.model}")
+        return CONTINUE
 
-        elif cmd == "/diff":
-            self.action_processor.show_patch_diff = (
-                not self.action_processor.show_patch_diff
-            )
-            state = "enabled" if self.action_processor.show_patch_diff else "disabled"
-            rich_print(f"[green]Full patch diffs {state}.[/green]")
-            to_return = CONTINUE
+    def _cmd_diff(self):
+        self.action_processor.show_patch_diff = not self.action_processor.show_patch_diff
+        state = "enabled" if self.action_processor.show_patch_diff else "disabled"
+        rich_print(f"[green]Full patch diffs {state}.[/green]")
+        return CONTINUE
 
-        elif cmd == "/no_think":
-            self.is_thinking_allowed = False
-            rich_print("[green]Thinking disabled. The model will be instructed to skip its internal reasoning process.[/green]")
-            # We can also check if the model supports a specific flag, but for now, we'll rely on instructions.
-            to_return = CONTINUE
+    def _cmd_no_think(self):
+        self.is_thinking_allowed = False
+        rich_print("[green]Thinking disabled. The model will be instructed to skip its internal reasoning process.[/green]")
+        return CONTINUE
 
-        elif cmd == "/think":
-            self.is_thinking_allowed = True
-            rich_print("[green]Thinking enabled. The model can use its internal reasoning process.[/green]")
-            to_return = CONTINUE
+    def _cmd_think(self):
+        self.is_thinking_allowed = True
+        rich_print("[green]Thinking enabled. The model can use its internal reasoning process.[/green]")
+        return CONTINUE
 
-        elif self.is_option_in_command(cmd, "/limit")[0]:
-            try:
-                new_limit = int(user_input.split()[-1])
-                self.history.set_limit(new_limit)
-                rich_print(f"[green]Token limit updated to: {new_limit}[/green]")
-                to_return = CONTINUE
-            except (ValueError, IndexError):
-                rich_print("[red]Invalid limit value. Please provide an integer.[/red]")
-                to_return = CONTINUE
+    def _cmd_limit(self, user_input):
+        try:
+            new_limit = int(user_input.split()[-1])
+            self.history.set_limit(new_limit)
+            rich_print(f"[green]Token limit updated to: {new_limit}[/green]")
+            return CONTINUE
+        except (ValueError, IndexError):
+            rich_print("[red]Invalid limit value. Please provide an integer.[/red]")
+            return CONTINUE
 
-        elif cmd == "/ls_dir":
-            file_list = self.file_manager.list_files()
-            content = str(file_list)
-            self.history.add_context(
-                f"=== GOT FILE LIST FROM CURRENT DIRECTORY ===\n{content}\n===",
-                defer_until_next_user=True,
-            )
-            rich_print(f"[green]Read file list from current directory.[/green]")
-            for f in file_list: 
-                rich_print(f"  - [cyan]{f}[/cyan]")
-            to_return = CONTINUE
+    def _cmd_ls_dir(self):
+        file_list = self.file_manager.list_files()
+        content = str(file_list)
+        self.history.add_context(
+            f"=== GOT FILE LIST FROM CURRENT DIRECTORY ===\n{content}\n===",
+            defer_until_next_user=True,
+        )
+        rich_print(f"[green]Read file list from current directory.[/green]")
+        for f in file_list: 
+            rich_print(f"  - [cyan]{f}[/cyan]")
+        return CONTINUE
 
-        elif cmd == "/allow_all":
-            self.bypass_permissions = True
-            rich_print(f"[green]Permissions bypassed. All actions will execute without confirmation.[/green]")
-            to_return = CONTINUE
-        
-        elif cmd == "/allow_auto":
-            self.bypass_permissions = False
-            rich_print(f"[green]Permissions not bypassed. Only read actions will execute without confirmation.[/green]")
-            to_return = CONTINUE
+    def _cmd_allow_all(self):
+        self.bypass_permissions = True
+        rich_print(f"[green]Permissions bypassed. All actions will execute without confirmation.[/green]")
+        return CONTINUE
 
-        return to_return, attach_system_prompt
+    def _cmd_allow_auto(self):
+        self.bypass_permissions = False
+        rich_print(f"[green]Permissions not bypassed. Only read actions will execute without confirmation.[/green]")
+        return CONTINUE
 
     async def run_agent_request(self, attach_system_prompt: bool) -> str:
         """Continue model turns and return the request outcome."""
@@ -280,7 +291,7 @@ class Assistant:
                             )
                             if phase_status != displayed_status:
                                 displayed_status = phase_status
-                                status.update(f"[dim]{displayed_status}[/dim]")
+                                status.update(f"[dim]{phase_status}[/dim]")
             except OllamaClientError as error:
                 print()
                 self._record_agent_diagnostic(
@@ -373,7 +384,7 @@ class Assistant:
             try:
                 user_input = await asyncio.to_thread(
                     prompt,
-                    f"\nUser > ", 
+                    "\nUser > ", 
                     history=FileHistory(CONFIG['settings']['user_prompt_history_file']),
                     completer=self.completer,
                     key_bindings=self.kb,
@@ -387,20 +398,27 @@ class Assistant:
                 if action == BREAK:
                     break
                 elif action == CONTINUE:
+                    # Command executed, skip message processing and jump to next input
                     continue
-                
-                self.handle_attachment_logic(user_input)
-                clean_input = self.attach_pattern.sub('', user_input).strip()
-                if not attach_system_prompt:
-                    _, clean_input = self.is_option_in_command(clean_input, "/pure")
-                    clean_input = clean_input.strip()
-                if not clean_input: continue
+                elif action == NONE:
+                    # Not a command, proceed to handle attachments and input
+                    self.handle_attachment_logic(user_input)
+                    clean_input = self.attach_pattern.sub('', user_input).strip()
+                    
+                    if not attach_system_prompt:
+                        _, clean_input = self._extract_option(clean_input, "/pure")
+                        clean_input = clean_input.strip()
+                    
+                    if not clean_input: continue
 
-                self.history.add_message("user", clean_input)
-                self._save_history()
-                outcome = await self.run_agent_request(attach_system_prompt)
-                if outcome != "completed":
-                    rich_print(f"\n[yellow]Agent request ended with status: {outcome}.[/yellow]")
+                    self.history.add_message("user", clean_input)
+                    self._save_history()
+                    outcome = await self.run_agent_request(attach_system_prompt)
+                    if outcome != "completed":
+                        rich_print(f"\n[yellow]Agent request ended with status: {outcome}.[/yellow]")
+                else:
+                    # Fallback for unexpected action types
+                    pass
 
             except (EOFError, KeyboardInterrupt):
                 rich_print("\n[yellow]Shutdown intercept caught. Graceful exit initiated.[/yellow]")
