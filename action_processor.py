@@ -138,10 +138,14 @@ class ActionProcessor:
                     f"{action['path']}"
                 )
 
-            user_choice = await asyncio.to_thread(
-                prompt, "Proceed with all actions? (y/n): "
-            )
-            if bypass_permissions or user_choice.lower().strip() in ["y", "yes"]:
+            allow = bypass_permissions
+            if not bypass_permissions:
+                user_choice = await asyncio.to_thread(
+                    prompt, "Proceed with all actions? (y/n): "
+                )
+                allow = user_choice.lower().strip() in ["y", "yes"]
+                
+            if allow:
                 for action in pending_actions:
                     action_type = action["type"]
                     filename = action["path"]
