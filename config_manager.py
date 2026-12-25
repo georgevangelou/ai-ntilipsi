@@ -15,7 +15,8 @@ DEFAULT_CONFIG = {
     "settings": {
         "token_limit": 32000,
         "user_prompt_history_file": "user_prompt.history",
-        "ignored_dirs": [".git", "__pycache__", "node_modules", ".venv", ".env", ".idea", ".vscode", ".github"]
+        "ignored_dirs": [".git", "__pycache__", "node_modules", ".venv", ".env", ".idea", ".vscode", ".github"],
+        "allowed_paths": ["."]
     }
 }
 

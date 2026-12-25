@@ -1,15 +1,27 @@
 import os
 from pathlib import Path
 from typing import List
-from config_manager import IGNORED_DIRS
+from config_manager import IGNORED_DIRS, CONFIG
 
 class FileManager:
     """Handles all filesystem operations with robust sandbox security and optimization."""
     def __init__(self):
         self.base_dir = Path.cwd().resolve()
         self._ignored_set = set(IGNORED_DIRS)
+        self._allowed_paths = []
+        for p in CONFIG.get("settings", {}).get("allowed_paths", []):
+            self._allowed_paths.append(Path(p).expanduser().resolve())
 
     def _is_safe_path(self, path: Path) -> bool:
+        try:
+            target_path = Path(os.path.abspath(path)).resolve()
+            
+            for allowed in self._allowed_paths:
+                if os.path.commonpath([str(allowed), str(target_path)]) == str(allowed):
+                    return True
+            return False
+        except Exception:
+            return False
         """Strict sandbox check using commonpath extraction."""
         try:
             target_path = Path(os.path.abspath(path)).resolve()

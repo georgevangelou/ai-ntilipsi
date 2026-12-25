@@ -7,3 +7,15 @@ models:
 settings:
   token_limit: 64000
   user_prompt_history_file: "user_prompt.history"
+  ignored_dirs:
+    - ".git"
+    - "__pycache__"
+    - "node_modules"
+    - ".venv"
+    - ".env"
+    - ".idea"
+    - ".vscode"
+    - ".github"
+  allowed_paths:
+    - "~/coding"
+    - "."
