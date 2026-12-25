@@ -6,7 +6,6 @@ import argparse
 import asyncio
 
 # Local component imports
-from config_manager import DEFAULT_MODEL
 from assistant import Assistant
 
 
@@ -14,7 +13,7 @@ def main():
     check_requirements()
     
     parser = argparse.ArgumentParser(description="Hardened Local Orchestration Environment Client.")
-    parser.add_argument("--model", type=str, default=DEFAULT_MODEL, help="Target processing model")
+    parser.add_argument("--model", type=str, help="Target processing model")
     args = parser.parse_args()
 
     asyncio.run(Assistant(args.model).run_async())

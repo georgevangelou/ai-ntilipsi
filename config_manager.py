@@ -1,6 +1,7 @@
 import logging
 import yaml
 from pathlib import Path
+from typing import Optional
 
 logger = logging.getLogger("Assistant")
 
@@ -8,7 +9,8 @@ DEFAULT_CONFIG = {
     "models": {
         "fast": "deepseek-r1:1.5b",
         "default": "gemma4:12b-mlx",
-        "strong": "gemma4:12b-mlx"
+        "strong": "gemma4:12b-mlx",
+        "max": "gemma4:12b-mlx"
     },
     "settings": {
         "token_limit": 32000,
@@ -20,7 +22,7 @@ DEFAULT_CONFIG = {
 SYSTEM_PROMPT = (
     'You are a Software Engineering agent with implicit access to the local filesystem via tools.\n'
     'CRITICAL: You must ALWAYS respond with a single, valid JSON object following this exact schema:\n'
-    '{\n'
+    '{\n' 
     '  "message": "Your pure conversational chat or explanation text here (No markdown format symbols like asterisks or hashes)",\n'
     '  "actions": [\n'
     '    { "type": "read", "path": "example.py" }\n'
@@ -40,9 +42,9 @@ SYSTEM_PROMPT = (
     '3. When using "write", placeholders like "# rest of code" are forbidden. Emit the entire code contents.\n'
     '4. For "patch", copy "search" verbatim from the current file and include enough surrounding lines to identify a unique block.\n'
     '5. Use only the listed action types and provide every required field with the correct value type.\n'
-    '6. After actions run, their results will be provided in a follow-up turn. Continue'
+    '6. After actions run, their results will be provided in a follow-up turn. Continue' 
     '   using those results until the request is complete; then respond with "actions": [].'
-    '7. ALWAYS read `instructions/python-fact-grounded-coding.md` before analyzing any Python code.' \
+    '7. ALWAYS read `instructions/python-fact-grounded-coding.md` before analyzing any Python code.' 
     '8. If you fail applying a patch on a file retry for two times. If it fails again, then re-write the whole file.'
 )
 
@@ -65,9 +67,25 @@ def load_config() -> dict:
 
 CONFIG = load_config()
 
-FAST_MODEL = CONFIG['models']['fast']
-DEFAULT_MODEL = CONFIG['models']['default']
-STRONG_MODEL = CONFIG['models'].get('strong', DEFAULT_MODEL)
-MAX_MODEL = CONFIG['models'].get('max', DEFAULT_MODEL)
+class ModelRegistry:
+    """Provides access to configured models."""
+    def __init__(self, config: dict):
+        self._models = config.get("models", {})
+
+    def get(self, key: str, fallback: Optional[str] = None) -> str:
+        return self._models.get(key, fallback or self._models.get("default"))
+
+    def list_keys(self) -> list:
+        return list(self._models.keys())
+
+    @property
+    def default(self) -> str:
+        return self.get("default")
+
+_registry = ModelRegistry(CONFIG)
+
+# Exporting registry for more flexible access
+MODELS = _registry
+
 TOKEN_LIMIT = CONFIG['settings']['token_limit']
 IGNORED_DIRS = CONFIG['settings'].get('ignored_dirs', [])

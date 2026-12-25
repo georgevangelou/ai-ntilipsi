@@ -13,7 +13,7 @@ from rich import table
 from rich.panel import Panel
 
 # Local component imports
-from config_manager import CONFIG, FAST_MODEL, DEFAULT_MODEL, STRONG_MODEL, MAX_MODEL, TOKEN_LIMIT, logger
+from config_manager import CONFIG, MODELS, TOKEN_LIMIT, logger
 from file_manager import FileManager
 from chat_history import ChatHistory
 from ollama_client import OllamaClient, OllamaClientError
@@ -27,7 +27,6 @@ NONE = "NONE"
 BREAK = "BREAK"
 CONTINUE = "CONTINUE"
 MAX_AGENT_ITERATIONS = 15
-
 
 
 class Assistant:
@@ -46,8 +45,8 @@ class Assistant:
         
         self.attach_pattern = re.compile(r'@([a-zA-Z0-9_\-\.\/]+)')
         
-        self.commands = ['/stats', '/clear', '/help', '/default',
-            '/fast', '/strong', '/max', '/ls_dir', '/self', '/exit',
+        self.commands = ['/stats', '/clear', '/help', '/default', 
+            '/fast', '/strong', '/max', '/ls_dir', '/self', '/exit', 
             '/model', '/pure', '/diff', '/limit', '/think_on', '/think_off', '/allow_all', '/allow_auto'
         ]
         self.completer = UnifiedCompleter(self.commands, self.file_manager)
@@ -159,7 +158,7 @@ class Assistant:
 
         elif cmd == "/help":
             rich_print("""
-[yellow]--- Core Terminal Directory Control Matrix ---[/yellow]
+            [yellow]--- Core Terminal Directory Control Matrix ---[/yellow]
 - /stats            Inspect base parameter constraints
 - /clear            Wipe dynamic runtime memory array
 - /default          Switch to default structural mapping
@@ -174,15 +173,9 @@ class Assistant:
             """)
             to_return = CONTINUE
 
-        elif cmd in ["/default", "/fast", "/strong", "/max"]:
-            if cmd == "/fast":
-                self.model = FAST_MODEL
-            elif cmd == "/strong":
-                self.model = STRONG_MODEL
-            elif cmd == "/max":
-                self.model = MAX_MODEL
-            else:
-                self.model = DEFAULT_MODEL
+        elif cmd.startswith("/") and (cmd[1:] in MODELS.list_keys() or cmd == "/default"):
+            key = "default" if cmd == "/default" else cmd[1:]
+            self.model = MODELS.get(key)
             rich_print(f"[green]Active runtime model targets updated: {self.model}[/green]")
             to_return = CONTINUE
 
@@ -380,7 +373,7 @@ class Assistant:
             self._record_agent_diagnostic(
                 f"Stopped after {MAX_AGENT_ITERATIONS} model iterations. "
                 "The request may be incomplete."
-)
+            )
             return "iteration_limit"
     
     async def run_async(self):
@@ -428,4 +421,3 @@ class Assistant:
             except Exception as e:
                 logger.exception("Runtime Exception")
                 rich_print(f"[red]Fatal Runtime Exception: {e}[/red]")
- 

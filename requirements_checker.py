@@ -1,5 +1,7 @@
 import subprocess
-import sys
+import ollama
+from config_manager import MODELS
+
 
 try:
     from rich import print as rich_print
@@ -67,10 +69,8 @@ def check_requirements() -> None:
             rich_print("Please install (https://ollama.com/download) and start Ollama first")
 
         # Check for configured models
-        from config_manager import DEFAULT_MODEL, FAST_MODEL, STRONG_MODEL, MAX_MODEL
-        import ollama
         
-        models_to_check = [DEFAULT_MODEL, FAST_MODEL, STRONG_MODEL, MAX_MODEL]
+        models_to_check = [MODELS.get(key) for key in MODELS.list_keys()]
         
         rich_print("\n[cyan]Checking Model Availability...[/cyan]")
         for model in set(models_to_check):
