@@ -5,21 +5,6 @@ from typing import Optional
 
 logger = logging.getLogger("Assistant")
 
-DEFAULT_CONFIG = {
-    "models": {
-        "fast": "deepseek-r1:1.5b",
-        "default": "gemma4:12b-mlx",
-        "strong": "gemma4:12b-mlx",
-        "max": "gemma4:12b-mlx"
-    },
-    "settings": {
-        "token_limit": 32000,
-        "user_prompt_history_file": "user_prompt.history",
-        "ignored_dirs": [".git", "__pycache__", "node_modules", ".venv", ".env", ".idea", ".vscode", ".github"],
-        "allowed_paths": ["."]
-    }
-}
-
 SYSTEM_PROMPT = (
     'You are a Software Engineering agent with implicit access to the local filesystem via tools.\n'
     'CRITICAL: You must ALWAYS respond with a single, valid JSON object following this exact schema:\n'
@@ -51,20 +36,18 @@ SYSTEM_PROMPT = (
 
 def load_config() -> dict:
     config_path = Path("config.yaml")
-    if config_path.exists():
-        try:
-            with open(config_path, 'r') as f:
-                config = yaml.safe_load(f)
-                merged = DEFAULT_CONFIG.copy()
-                for key, value in config.items():
-                    if isinstance(value, dict) and key in merged:
-                        merged[key].update(value)
-                    else:
-                        merged[key] = value
-                return merged
-        except Exception as e:
-            logger.error(f"Error loading config: {e}. Using defaults.")
-    return DEFAULT_CONFIG
+    if not config_path.exists():
+        raise FileNotFoundError(f"Configuration file not found: {config_path}")
+    
+    try:
+        with open(config_path, 'r') as f:
+            config = yaml.safe_load(f)
+            if config is None:
+                raise ValueError("Config file is empty")
+            return config
+    except Exception as e:
+        logger.error(f"Error loading config: {e}")
+        raise
 
 CONFIG = load_config()
 
