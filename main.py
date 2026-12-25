@@ -11,12 +11,8 @@ from assistant import Assistant
 
 def main():
     check_requirements()
-    
-    parser = argparse.ArgumentParser(description="Hardened Local Orchestration Environment Client.")
-    parser.add_argument("--model", type=str, help="Target processing model")
-    args = parser.parse_args()
 
-    asyncio.run(Assistant(args.model).run_async())
+    asyncio.run(Assistant().run_async())
 
 
 if __name__ == "__main__":

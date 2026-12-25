@@ -31,8 +31,8 @@ MAX_AGENT_ITERATIONS = 15
 class Assistant:
     """High-level Orchestrator for the AI Agent."""
 
-    def __init__(self, model: str):
-        self.model = model
+    def __init__(self):
+        self.model = MODELS.default
         self.history = ChatHistory(TOKEN_LIMIT)
         self.file_manager = FileManager()
         self.action_processor = ActionProcessor(self.file_manager)
