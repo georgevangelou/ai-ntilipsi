@@ -16,13 +16,8 @@ class FileManager:
         """Strict sandbox check using commonpath extraction."""
         try:
             target_path = Path(os.path.abspath(path)).resolve()
-            # Start with paths from config
+            # Use paths defined in the configuration
             allowed_paths = [p.resolve() for p in self._allowed_paths]
-            # Always allow the base directory
-            allowed_paths.append(self.base_dir)
-            # Also allow ~/coding
-            coding_dir = Path("~").expanduser().resolve()
-            allowed_paths.append(coding_dir)
 
             for allowed in allowed_paths:
                 if os.path.commonpath([str(allowed), str(target_path)]) == str(allowed):
