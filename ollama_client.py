@@ -11,11 +11,18 @@ class OllamaClientError(RuntimeError):
 
 class OllamaClient:
     """Handles real-time streaming communication with Ollama utilizing AsyncIO."""
+
+    # Tokens = Chars / 4
+    MAX_THINKING_CHARS = 4000 # Cap for thinking chars
+    MAX_RESPONSE_CHARS = 4000 # Cap for response chars
+    MAX_TOTAL_CHARS = MAX_THINKING_CHARS + MAX_RESPONSE_CHARS # Cap for total chars (thinking + response)
+
     @staticmethod
     async def chat_stream(model: str, messages: List[Dict], is_thinking_allowed: bool) -> AsyncGenerator[Tuple[str, bool], None]:
         """
         Sends a message to the specified Ollama model and streams the response back,
-        strictly enforcing a valid JSON output structure.
+        strictly enforcing a valid JSON output structure. If thinking exceeds
+        MAX_THINKING_CHARS before content starts, aborts thinking and retries with think=False.
         """
         try:
             # Initialize the asynchronous client
@@ -24,32 +31,70 @@ class OllamaClient:
             options = {
                 "temperature": 0.2,       # Lower temperature lowers syntax variance and lowers second-guessing
                 "top_p": 0.9,
-                "repeat_penalty": 1.08,   # Breaks "Wait, let me double check..." loops
-                "repeat_last_n": 2048,    # Looks back far enough to catch long thought loops
-                # "num_predict": 2048       # Hard cap so a stuck thought doesn't run forever
-                "num_predict": 8192       # Hard cap so a stuck thought doesn't run forever
+                "repeat_penalty": 1.08,
+                "repeat_last_n": 2048,
+                "num_predict": OllamaClient.MAX_TOTAL_CHARS,
             }
-            info = ollama.show(model=model)
-            can_model_think = 'thinking' in info['capabilities']
+
+            info = await async_client.show(model=model)
+            can_model_think = "thinking" in info.get("capabilities", [])
+            should_think = is_thinking_allowed and can_model_think
+
             response = await async_client.chat(
                 model=model,
                 messages=messages,
                 stream=True,
                 options=options,
-                format='json',  # Enforces strict JSON response syntax from Ollama
-                think=is_thinking_allowed and can_model_think
+                format="json",
+                think=should_think,
             )
 
-            # Iterate through the streamed chunks and yield each piece safely
+            thinking_chars = 0
+            thinking_capped = False
+            content_started = False
+
             async for chunk in response:
-                if hasattr(chunk, 'message'):
-                    # 1. First, check if the model is currently outputting a thought process
-                    thinking = getattr(chunk.message, 'thinking', None)
-                    if thinking is not None:
-                        yield thinking, True
-                    
-                    # 2. Next, check if it's outputting the actual final answer content
-                    if chunk.message.content:
+                if not hasattr(chunk, "message"):
+                    continue
+
+                # 1. Track and yield thinking tokens up to MAX_THINKING_CHARS
+                thinking = getattr(chunk.message, "thinking", None)
+                if thinking:
+                    remaining = OllamaClient.MAX_THINKING_CHARS - thinking_chars
+                    if remaining > 0:
+                        allowed_slice = thinking[:remaining]
+                        thinking_chars += len(allowed_slice)
+                        yield allowed_slice, True
+
+                    # If we hit the cap before the JSON response started, abort and fall back
+                    if thinking_chars >= OllamaClient.MAX_THINKING_CHARS and not content_started:
+                        thinking_capped = True
+                        await response.aclose()
+                        break
+
+                # 2. Yield actual JSON response content
+                if chunk.message.content:
+                    content_started = True
+                    yield chunk.message.content, False
+
+            # 3. Fallback: If thinking hit the 8192-char cap, re-run without thinking
+            # so the caller still receives a complete JSON response instead of empty content.
+            if thinking_capped and not content_started:
+                logger.warning(
+                    "Model %s exceeded %d thinking chars; falling back to think=False.",
+                    model,
+                    OllamaClient.MAX_THINKING_CHARS,
+                )
+                fallback_response = await async_client.chat(
+                    model=model,
+                    messages=messages,
+                    stream=True,
+                    options=options,
+                    format="json",
+                    think=False,
+                )
+                async for chunk in fallback_response:
+                    if hasattr(chunk, "message") and chunk.message.content:
                         yield chunk.message.content, False
 
         except Exception as error:
