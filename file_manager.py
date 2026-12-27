@@ -13,25 +13,19 @@ class FileManager:
             self._allowed_paths.append(Path(p).expanduser().resolve())
 
     def _is_safe_path(self, path: Path) -> bool:
-        try:
-            target_path = Path(os.path.abspath(path)).resolve()
-            
-            for allowed in self._allowed_paths:
-                if os.path.commonpath([str(allowed), str(target_path)]) == str(allowed):
-                    return True
-            return False
-        except Exception:
-            return False
         """Strict sandbox check using commonpath extraction."""
         try:
             target_path = Path(os.path.abspath(path)).resolve()
-            # Allow access to base_dir OR ~/coding
-            allowed_paths = [str(self.base_dir)]
+            # Start with paths from config
+            allowed_paths = [p.resolve() for p in self._allowed_paths]
+            # Always allow the base directory
+            allowed_paths.append(self.base_dir)
+            # Also allow ~/coding
             coding_dir = Path("~").expanduser().resolve()
-            allowed_paths.append(str(coding_dir))
-            
+            allowed_paths.append(coding_dir)
+
             for allowed in allowed_paths:
-                if os.path.commonpath([allowed, str(target_path)]) == allowed:
+                if os.path.commonpath([str(allowed), str(target_path)]) == str(allowed):
                     return True
             return False
         except Exception:
@@ -41,6 +35,15 @@ class FileManager:
         full_path = Path(os.path.abspath(os.path.expanduser(filename)))
         if not self._is_safe_path(full_path):
             raise PermissionError(f"Access denied: {filename} points outside the sandbox boundary.")
+
+    def list_dir(self, path: str) -> List[str]:
+        """Lists the contents of a directory after validating it is within the sandbox."""
+        full_path = Path(os.path.abspath(os.path.expanduser(path))).resolve()
+        if not self._is_safe_path(full_path):
+            raise PermissionError(f"Access denied: {path} points outside the sandbox boundary.")
+        if not full_path.is_dir():
+            raise NotADirectoryError(f"Not a directory: {path}")
+        return os.listdir(full_path)
 
     def list_files(self, max_depth: int = 3) -> List[str]:
         """Efficiently lists files while skipping ignored directories."""

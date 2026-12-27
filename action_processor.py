@@ -115,7 +115,7 @@ class ActionProcessor:
                     results.append(f"Error reading {path}: {error}")
             elif action_type == "read_dir":
                 try:
-                    files = os.listdir(path)
+                    files = self.fm.list_dir(path)
                     rich_print(
                         f"[green][SYSTEM] Found in '{path}' following items: "
                         f"{files}[/green]"
