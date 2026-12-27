@@ -1,5 +1,6 @@
 import logging
 from typing import List, Dict, AsyncGenerator, Tuple
+from rich import print as rich_print
 import ollama
 
 logger = logging.getLogger("Assistant")
@@ -13,9 +14,11 @@ class OllamaClient:
     """Handles real-time streaming communication with Ollama utilizing AsyncIO."""
 
     # Tokens = Chars / 4
-    MAX_THINKING_CHARS = 4000 # Cap for thinking chars
-    MAX_RESPONSE_CHARS = 4000 # Cap for response chars
-    MAX_TOTAL_CHARS = MAX_THINKING_CHARS + MAX_RESPONSE_CHARS # Cap for total chars (thinking + response)
+    MAX_THINKING_CHARS  =  6000 # Cap for thinking chars
+    MAX_THINKING_TOKENS = MAX_THINKING_CHARS / 4
+    MAX_RESPONSE_CHARS  = 12000 # Cap for response chars
+    MAX_RESPONSE_TOKENS = MAX_RESPONSE_CHARS / 4 # Cap for response tokens
+    MAX_TOTAL_TOKENS    = MAX_THINKING_TOKENS + MAX_RESPONSE_TOKENS # Cap for total tokens (thinking + response)
 
     @staticmethod
     async def chat_stream(model: str, messages: List[Dict], is_thinking_allowed: bool) -> AsyncGenerator[Tuple[str, bool], None]:
@@ -33,7 +36,7 @@ class OllamaClient:
                 "top_p": 0.9,
                 "repeat_penalty": 1.08,
                 "repeat_last_n": 2048,
-                "num_predict": OllamaClient.MAX_TOTAL_CHARS,
+                "num_predict": OllamaClient.MAX_TOTAL_TOKENS,
             }
 
             info = await async_client.show(model=model)
@@ -80,11 +83,8 @@ class OllamaClient:
             # 3. Fallback: If thinking hit the 8192-char cap, re-run without thinking
             # so the caller still receives a complete JSON response instead of empty content.
             if thinking_capped and not content_started:
-                logger.warning(
-                    "Model %s exceeded %d thinking chars; falling back to think=False.",
-                    model,
-                    OllamaClient.MAX_THINKING_CHARS,
-                )
+                rich_print(f"[dim]Model {model} exceeded {OllamaClient.MAX_THINKING_CHARS} thinking chars; falling back to think=False.[/dim]")
+            
                 fallback_response = await async_client.chat(
                     model=model,
                     messages=messages,
