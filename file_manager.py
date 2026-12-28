@@ -1,7 +1,9 @@
 import os
 from pathlib import Path
+
 from typing import List
-from config_manager import IGNORED_DIRS, CONFIG
+from config_manager import CONFIG, IGNORED_DIRS
+
 
 class FileManager:
     """Handles all filesystem operations with robust sandbox security and optimization."""

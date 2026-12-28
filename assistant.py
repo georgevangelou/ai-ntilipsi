@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
 
-import re
 import asyncio
 import json
+import re
 from pathlib import Path
 from prompt_toolkit import prompt
 from prompt_toolkit.history import FileHistory
 from prompt_toolkit.key_binding import KeyBindings
+from response_phase import ResponsePhaseTracker
 from rich import print as rich_print
-from rich.status import Status
 from rich import table
 from rich.panel import Panel
+from rich.status import Status
 from typing import Tuple
 
-# Local component imports
-from config_manager import CONFIG, MODELS, TOKEN_LIMIT, logger, SYSTEM_PROMPT
-from file_manager import FileManager
-from chat_history import ChatHistory
-from ollama_client import OllamaClient, OllamaClientError
 from action_processor import ActionProcessor, ActionResponseError
 from autocomplete import UnifiedCompleter
-from response_phase import ResponsePhaseTracker
+from chat_history import ChatHistory
+from config_manager import CONFIG, MODELS, SYSTEM_PROMPT, TOKEN_LIMIT, logger
+from file_manager import FileManager
+from ollama_client import OllamaClient, OllamaClientError
 
 NONE = "NONE"
 BREAK = "BREAK"

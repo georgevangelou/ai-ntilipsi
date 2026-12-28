@@ -1,7 +1,7 @@
 import logging
-from typing import List, Dict, AsyncGenerator, Tuple
-from rich import print as rich_print
 import ollama
+from typing import AsyncGenerator, Dict, List, Tuple
+from rich import print as rich_print
 
 logger = logging.getLogger("Assistant")
 

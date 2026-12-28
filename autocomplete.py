@@ -1,6 +1,8 @@
+from prompt_toolkit.completion import Completion, Completer
 from typing import List
-from prompt_toolkit.completion import Completer, Completion
+
 from file_manager import FileManager
+
 
 class UnifiedCompleter(Completer):
     """Handles unified auto-completion for slash commands and dynamically fetches file completions when typing '@'."""
