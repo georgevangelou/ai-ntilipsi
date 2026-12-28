@@ -1,9 +1,8 @@
-import logging
 import yaml
 from pathlib import Path
+from rich import print as rich_print
 from typing import Optional
 
-logger = logging.getLogger("Assistant")
 
 SYSTEM_PROMPT = (
     'You are a Software Engineering agent with implicit access to the local filesystem via tools.\n'
@@ -46,7 +45,7 @@ def load_config() -> dict:
                 raise ValueError("Config file is empty")
             return config
     except Exception as e:
-        logger.error(f"Error loading config: {e}")
+        rich_print(f"[red]Error loading config: {e}[/red]")
         raise
 
 CONFIG = load_config()
