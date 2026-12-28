@@ -70,7 +70,7 @@ class FileManager:
         if not search_lines:
             raise ValueError("Search block is empty or contains only whitespace.")
 
-        source_lines = full-content.splitlines(keepends=True)
+        source_lines = full_content.splitlines(keepends=True)
         # Note: We use a slightly different approach here to find the best match
         # by looking for the sequence of stripped lines.
         
