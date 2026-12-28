@@ -93,8 +93,9 @@ class ActionProcessor:
         results = []
         data = self.parse_response(response)
         pending_actions = []
+        actions = data.get("actions", [])
 
-        for action in data["actions"]:
+        for action in actions:
             action_type = action["type"]
             path = action["path"]
             if action_type == "read":
