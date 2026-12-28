@@ -1,13 +1,22 @@
-import logging
 import ollama
 from typing import AsyncGenerator, Dict, List, Tuple
 from rich import print as rich_print
 
-logger = logging.getLogger("Assistant")
-
 
 class OllamaClientError(RuntimeError):
-    """Raised when a request to the Ollama API fails."""
+    """Base exception for OllamaClient errors."""
+
+
+class OllamaNetworkError(OllamaClientError):
+    """Raised when there is a connection or network-related issue."""
+
+
+class OllamaModelError(OllamaClientError):
+    """Raised when the model itself returns an error or is unavailable."""
+
+
+class OllamaTimeoutError(OllamaClientError):
+    """Raised when the request times out."""
 
 
 class OllamaClient:
@@ -84,7 +93,7 @@ class OllamaClient:
             # so the caller still receives a complete JSON response instead of empty content.
             if thinking_capped and not content_started:
                 rich_print(f"[dim]Model {model} exceeded {OllamaClient.MAX_THINKING_CHARS} thinking chars; falling back to think=False.[/dim]")
-            
+    
                 fallback_response = await async_client.chat(
                     model=model,
                     messages=messages,
@@ -97,12 +106,20 @@ class OllamaClient:
                     if hasattr(chunk, "message") and chunk.message.content:
                         yield chunk.message.content, False
 
+        except (ConnectionError, TimeoutError) as error:
+            rich_print(f"[red]Network/Timeout error during Ollama chat: {error}[/red]")
+            if isinstance(error, TimeoutError):
+                raise OllamaTimeoutError(f"Ollama request timed out: {error}") from error
+            raise OllamaNetworkError(f"Ollama network error: {error}") from error
+        except ollama.ResponseError as error:
+            rich_print(f"[red]Ollama model error: {error}[/red]")
+            raise OllamaModelError(f"Ollama model error ({model}): {error}") from error
         except Exception as error:
-            logger.exception("Ollama API Error")
+            rich_print(f"[red]Unexpected Ollama API Error[/red]")
             raise OllamaClientError(f"Ollama API request failed: {error}") from error
 
     @staticmethod
-    def get_stats(model: str):
+    def get_stats(model: str) -> Tuple[str, str]:
         """
         Retrieves metadata and configuration details for a specific model.
         
@@ -125,5 +142,5 @@ class OllamaClient:
                 context = getattr(response, 'context_window', 'N/A')
             return params, context
         except Exception as e:
-            # Fallback to returning the error message if the call fails
-            return str(e), str(e)
+            rich_print(f"[red]Error retrieving stats for model {model}: {e}[/red]")
+            raise OllamaClientError(f"Failed to retrieve stats for {model}: {e}") from e
