@@ -48,7 +48,10 @@ class Assistant:
             '/model', '/pure', '/diff', '/limit', '/think', '/no_think', '/allow_all', '/allow_auto'
         ]
         self.completer = UnifiedCompleter(self.commands, self.file_manager)
-        
+
+        # Initialize command registry
+        self._register_commands()
+
         self.kb = KeyBindings()
         @self.kb.add('escape', 'enter')
         def _(event):
@@ -57,6 +60,20 @@ class Assistant:
         @self.kb.add('enter')
         def _(event):
             event.current_buffer.validate_and_handle()
+
+    def _register_commands(self) -> None:
+        """Registers command handlers into a dispatch map."""
+        self._command_registry = {
+            "/stats": self._cmd_stats,
+            "/clear": self._cmd_clear,
+            "/help": self._cmd_help,
+            "/ls_dir": self._cmd_ls_dir,
+            "/no_think": self._cmd_no_think,
+            "/think": self._cmd_think,
+            "/allow_all": self._cmd_allow_all,
+            "/allow_auto": self._cmd_allow_auto,
+            "/diff": self._cmd_diff,
+        }
 
     def _save_history(self) -> None:
         """Overwrite the session log with the current conversation messages."""
@@ -120,19 +137,6 @@ class Assistant:
             # Update cmd to the stripped version for further dispatching
             cmd = remaining_cmd.strip()
 
-        # Dispatch map for standard commands
-        dispatch = {
-            "/stats": self._cmd_stats,
-            "/clear": self._cmd_clear,
-            "/help": self._cmd_help,
-            "/ls_dir": self._cmd_ls_dir,
-            "/no_think": self._cmd_no_think,
-            "/think": self._cmd_think,
-            "/allow_all": self._cmd_allow_all,
-            "/allow_auto": self._cmd_allow_auto,
-            "/diff": self._cmd_diff,
-        }
-
         # Handle special cases
         if cmd.startswith("/") and (cmd[1:] in MODELS.list_keys()):
             return self._cmd_model_switch(cmd), attach_system_prompt
@@ -143,8 +147,8 @@ class Assistant:
         if self._extract_option(cmd, "/limit")[0]:
             return self._cmd_limit(user_input), attach_system_prompt
 
-        # Standard dispatch
-        handler = dispatch.get(cmd)
+        # Standard dispatch from registry
+        handler = self._command_registry.get(cmd)
         if handler:
             result = handler()
             return result, attach_system_prompt
