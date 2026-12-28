@@ -17,7 +17,7 @@ from typing import Tuple
 from action_processor import ActionProcessor, ActionResponseError
 from autocomplete import UnifiedCompleter
 from chat_history import ChatHistory
-from config_manager import CONFIG, MODELS, SYSTEM_PROMPT, TOKEN_LIMIT, logger
+from config_manager import CONFIG, MODELS, SYSTEM_PROMPT, TOKEN_LIMIT
 from file_manager import FileManager
 from ollama_client import OllamaClient, OllamaClientError
 
@@ -84,12 +84,10 @@ class Assistant:
                 encoding="utf-8",
             )
         except OSError as error:
-            logger.exception("Could not save conversation history")
             rich_print(f"[red]Could not save {self.history_log_path}: {error}[/red]")
 
     def _record_agent_diagnostic(self, message: str) -> None:
         """Persist why an agent request stopped so it is visible in chat.history."""
-        logger.error(message)
         rich_print(f"[yellow]{message}[/yellow]")
         self.history.add_context(
             f"=== AGENT REQUEST DIAGNOSTIC ===\n{message}\n==="
@@ -329,7 +327,7 @@ class Assistant:
             else:
                 rich_print(full_response)
 
-            print()
+            # print()
             action_results = await self.action_processor.process(full_response, self.bypass_permissions)
             
             # Print token count after each AI response
@@ -347,7 +345,6 @@ class Assistant:
                     f"No results were returned for requested action(s): "
                     f"{action_types}."
                 )
-                logger.warning(missing_results)
                 rich_print(f"[yellow]{missing_results} Continuing the request.[/yellow]")
                 action_results = [missing_results]
 
@@ -427,5 +424,4 @@ class Assistant:
                 rich_print("\n[yellow]Shutdown intercept caught. Graceful exit initiated.[/yellow]")
                 break
             except Exception as e:
-                logger.exception("Runtime Exception")
                 rich_print(f"[red]Fatal Runtime Exception: {e}[/red]")
