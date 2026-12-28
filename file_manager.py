@@ -58,20 +58,59 @@ class FileManager:
         """Replaces a specific block of text within a file with robust matching."""
         full_content = self.read_file(filename)
         
-        search_block = search_text
-        
-        variants = [
-            search_block,
-            '\n'.join([line.rstrip() for line in search_block.splitlines()]),
-            search_block.rstrip()
-        ]
-        for block in variants:
-            if block and block in full_content:
-                new_content = full_content.replace(block, replace_text, 1)
-                return self.write_file(filename, new_content)
+        # Stage 1: Direct match attempt
+        if search_text in full_content:
+            new_content = full_content.replace(search_text, replace_text, 1)
+            return self.write_file(filename, new_content)
 
-        search_lines = [line.strip() for line in search_block.splitlines()]
-        source_lines = full_content.splitlines(keepends=True)
+        # Stage 2: Whitespace-agnostic line matching
+        search_lines = [line.strip() for line in search_text.splitlines() if line.strip()]
+        if not search_lines:
+            raise ValueError("Search block is empty or contains only whitespace.")
+
+        source_lines = full-content.splitlines(keepends=True)
+        # Note: We use a slightly different approach here to find the best match
+        # by looking for the sequence of stripped lines.
+        
+        # Let's refine the logic to be more robust
+        import difflib
+
+        # Normalize source lines for comparison
+        normalized_source = [line.strip() for line in source_lines]
+        
+        match_found = False
+        start_idx = -1
+        
+        for i in range(len(normalized_source) - len(search_lines) + 1):
+            if normalized_source[i:i+len(search_lines)] == search_lines:
+                start_idx = i
+                match_found = True
+                break
+        
+        if match_found:
+            # Reconstruct the actual slice from original lines to preserve exact content
+            # but we need to know how many lines were in the original search_text
+            # because the user might have provided trailing newlines
+            actual_search_lines_count = len([l for l in search_text.splitlines() if l.strip()])
+            # If the search_text had a trailing newline, we should account for it
+            # But usually, we just want the lines themselves.
+            
+            # To be safe, let's try to find the end index based on the number of lines
+            # provided in the search_text input.
+            input_lines = search_text.splitlines()
+            target_count = len(input_lines)
+            
+            # Find the end index in the source lines
+            end_idx = start_idx + target_count
+            
+            # Verify end_idx doesn't exceed bounds
+            if end_idx > len(source_lines):
+                end_idx = len(source_lines)
+
+            new_content = "".join(source_lines[:start_idx]) + replace_text + "".join(source_lines[end_idx:])
+            return self.write_file(filename, new_content)
+
+        raise ValueError(f"Could not find exact block match inside {filename}. Tried direct match and whitespace-insensitive line sequence.")
         if search_lines and source_lines:
             normalized_source_lines = [
                 line.rstrip('\r\n').strip() for line in source_lines
