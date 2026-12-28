@@ -23,9 +23,9 @@ class OllamaClient:
     """Handles real-time streaming communication with Ollama utilizing AsyncIO."""
 
     # Tokens = Chars / 4
-    MAX_THINKING_CHARS  =  6000 # Cap for thinking chars
+    MAX_THINKING_CHARS  = 16000 # Cap for thinking chars
     MAX_THINKING_TOKENS = MAX_THINKING_CHARS / 4
-    MAX_RESPONSE_CHARS  = 12000 # Cap for response chars
+    MAX_RESPONSE_CHARS  = 24000 # Cap for response chars
     MAX_RESPONSE_TOKENS = MAX_RESPONSE_CHARS / 4 # Cap for response tokens
     MAX_TOTAL_TOKENS    = MAX_THINKING_TOKENS + MAX_RESPONSE_TOKENS # Cap for total tokens (thinking + response)
 
