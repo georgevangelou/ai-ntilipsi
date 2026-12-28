@@ -12,30 +12,17 @@ class FileManager:
         for p in CONFIG.get("settings", {}).get("allowed_paths", []):
             self._allowed_paths.append(Path(p).expanduser().resolve())
 
-    def _is_safe_path(self, path: Path) -> bool:
-        """Strict sandbox check using commonpath extraction."""
-        try:
-            target_path = Path(os.path.abspath(path)).resolve()
-            # Use paths defined in the configuration
-            allowed_paths = [p.resolve() for p in self._allowed_paths]
-
-            for allowed in allowed_paths:
-                if os.path.commonpath([str(allowed), str(target_path)]) == str(allowed):
-                    return True
-            return False
-        except Exception:
-            return False
-
-    def _validate_path(self, filename: str) -> None:
-        full_path = Path(os.path.abspath(os.path.expanduser(filename)))
-        if not self._is_safe_path(full_path):
-            raise PermissionError(f"Access denied: {filename} points outside the sandbox boundary.")
+    def _get_safe_path(self, filename: str) -> Path:
+        """Resolves and validates that the path is within allowed boundaries."""
+        target_path = Path(os.path.abspath(os.path.expanduser(filename))).resolve()
+        for allowed in self._allowed_paths:
+            if target_path.is_relative_to(allowed):
+                return target_path
+        raise PermissionError(f"Access denied: {filename} points outside the sandbox boundary.")
 
     def list_dir(self, path: str) -> List[str]:
         """Lists the contents of a directory after validating it is within the sandbox."""
-        full_path = Path(os.path.abspath(os.path.expanduser(path))).resolve()
-        if not self._is_safe_path(full_path):
-            raise PermissionError(f"Access denied: {path} points outside the sandbox boundary.")
+        full_path = self._get_safe_path(path)
         if not full_path.is_dir():
             raise NotADirectoryError(f"Not a directory: {path}")
         return os.listdir(full_path)
@@ -46,32 +33,25 @@ class FileManager:
         for root, dirs, file_names in os.walk(self.base_dir):
             dirs[:] = [d for d in dirs if d not in self._ignored_set and not d.startswith('.')]
             rel_root = os.path.relpath(root, self.base_dir)
-            if rel_root == ".":
-                depth = 0
-            else:
-                depth = rel_root.count(os.sep) + 1
-            if depth > max_depth:
-                continue
-            for f in file_names:
-                if not f.startswith('.'):
-                    if rel_root == ".":
-                        files.append(f)
-                    else:
-                        files.append(os.path.join(rel_root, f).replace(os.sep, '/'))
+            depth = 0 if rel_root == "." else rel_root.count(os.sep) + 1
+            if depth <= max_depth:
+                for f in file_names:
+                    if not f.startswith('.'):
+                        files.append(os.path.join(rel_root, f).replace(os.sep, '/') if rel_root != "." else f)
         return files
 
     def read_file(self, filename: str) -> str:
         """Reads content from a file safely inside the sandbox constraint boundaries."""
-        self._validate_path(filename)
-        if not Path(filename).is_file():
+        full_path = self._get_safe_path(filename)
+        if not full_path.is_file():
             raise FileNotFoundError(f"File not found: {filename}")
-        return Path(filename).read_text(encoding='utf-8')
+        return full_path.read_text(encoding='utf-8')
 
     def write_file(self, filename: str, content: str) -> str:
         """Writes content to a file, enforcing sandbox parameters."""
-        self._validate_path(filename)
-        Path(filename).parent.mkdir(parents=True, exist_ok=True)
-        Path(filename).write_text(content, encoding='utf-8')
+        full_path = self._get_safe_path(filename)
+        full_path.parent.mkdir(parents=True, exist_ok=True)
+        full_path.write_text(content, encoding='utf-8')
         return filename
 
     def patch_file(self, filename: str, search_text: str, replace_text: str) -> str:
