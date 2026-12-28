@@ -2,7 +2,6 @@ import re
 import json
 import asyncio
 import difflib
-import os
 from typing import Any, Dict, List, Union
 from prompt_toolkit import prompt
 from rich import print as rich_print
