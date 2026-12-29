@@ -245,10 +245,14 @@ class Assistant:
         rich_print(f"[green]Permissions bypassed. All actions will execute without confirmation.[/green]")
         return CONTINUE
 
-    def _cmd_allow_auto(self):
+    def _cmd_allow_auto(self): 
         self.bypass_permissions = False
         rich_print(f"[green]Permissions not bypassed. Only read actions will execute without confirmation.[/green]")
         return CONTINUE
+
+    def _format_markdown_to_rich(self, text: str) -> str:
+        """Converts basic markdown bold (**text**) to rich markup ([bold]text[/bold])."""
+        return re.sub(r'\*\*(.*?)\*\*', r'[bold]\1[/bold]', text)
 
     async def run_agent_request(self, attach_system_prompt: bool) -> str:
         """Continue model turns and return the request outcome."""
@@ -323,7 +327,7 @@ class Assistant:
 
             conversation_text = parsed_response["message"]
             if conversation_text:
-                rich_print(conversation_text)
+                rich_print(self._format_markdown_to_rich(conversation_text))
             else:
                 rich_print(full_response)
 
