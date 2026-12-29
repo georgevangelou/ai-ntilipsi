@@ -6,9 +6,9 @@ models:
   max: "gemma4:26b-mlx"
 
 settings:
-  token_limit: 64000
-  max_thinking_chars: 16000
-  max_response_chars: 24000
+  max_thinking_tokens: 4000
+  max_response_tokens: 6000
+  max_session_tokens: 64000
   user_prompt_history_file: "user_prompt.history"
   ignored_dirs:
     - ".git"

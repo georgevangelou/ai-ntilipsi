@@ -48,7 +48,6 @@ def load_config() -> dict:
         rich_print(f"[red]Error loading config: {e}[/red]")
         raise
 
-CONFIG = load_config()
 
 class ModelRegistry:
     """Provides access to configured models."""
@@ -65,20 +64,18 @@ class ModelRegistry:
     def default(self) -> str:
         return self.get("default")
 
+
+CONFIG = load_config()
 _registry = ModelRegistry(CONFIG)
 
-# Exporting registry for more flexible access
-MODELS = _registry
+MODELS = _registry # Exporting registry for more flexible access
+IGNORED_DIRS        = CONFIG['settings'].get('ignored_dirs', [])
+
+MAX_SESSION_TOKENS  = CONFIG['settings']['max_session_tokens']
+MAX_THINKING_TOKENS = CONFIG['settings']['max_thinking_tokens']
+MAX_RESPONSE_TOKENS = CONFIG['settings']['max_response_tokens']
 
 CHARS_PER_TOKEN    = 4 # Estimation
-MAX_THINKING_CHARS = CONFIG['settings'].get('max_thinking_chars', 16000)
-MAX_RESPONSE_CHARS = CONFIG['settings'].get('max_response_chars', 24000)
-TOKEN_LIMIT        = CONFIG['settings']['token_limit']
-IGNORED_DIRS       = CONFIG['settings'].get('ignored_dirs', [])
-
-
-MAX_THINKING_CHARS  = MAX_THINKING_CHARS
-MAX_THINKING_TOKENS = MAX_THINKING_CHARS / CHARS_PER_TOKEN
-MAX_RESPONSE_CHARS  = MAX_RESPONSE_CHARS
-MAX_RESPONSE_TOKENS = MAX_RESPONSE_CHARS / CHARS_PER_TOKEN
-MAX_TRANSACTION_TOKENS    = MAX_THINKING_TOKENS + MAX_RESPONSE_TOKENS # Cap for total tokens (thinking + response)
+MAX_THINKING_CHARS = MAX_THINKING_TOKENS * CHARS_PER_TOKEN
+MAX_RESPONSE_CHARS = MAX_RESPONSE_TOKENS * CHARS_PER_TOKEN
+MAX_TRANSACTION_TOKENS = MAX_THINKING_TOKENS + MAX_RESPONSE_TOKENS # Cap for total tokens (thinking + response)
