@@ -2,6 +2,8 @@ import ollama
 from typing import AsyncGenerator, Dict, List, Tuple
 from rich import print as rich_print
 
+from config_manager import MAX_THINKING_CHARS, MAX_TRANSACTION_TOKENS
+
 
 class OllamaClientError(RuntimeError):
     """Base exception for OllamaClient errors."""
@@ -22,12 +24,6 @@ class OllamaTimeoutError(OllamaClientError):
 class OllamaClient:
     """Handles real-time streaming communication with Ollama utilizing AsyncIO."""
 
-    # Tokens = Chars / 4
-    MAX_THINKING_CHARS  = 16000 # Cap for thinking chars
-    MAX_THINKING_TOKENS = MAX_THINKING_CHARS / 4
-    MAX_RESPONSE_CHARS  = 24000 # Cap for response chars
-    MAX_RESPONSE_TOKENS = MAX_RESPONSE_CHARS / 4 # Cap for response tokens
-    MAX_TOTAL_TOKENS    = MAX_THINKING_TOKENS + MAX_RESPONSE_TOKENS # Cap for total tokens (thinking + response)
 
     @staticmethod
     async def chat_stream(model: str, messages: List[Dict], is_thinking_allowed: bool) -> AsyncGenerator[Tuple[str, bool], None]:
@@ -45,7 +41,7 @@ class OllamaClient:
                 "top_p": 0.9,
                 "repeat_penalty": 1.08,
                 "repeat_last_n": 2048,
-                "num_predict": OllamaClient.MAX_TOTAL_TOKENS,
+                "num_predict": MAX_TRANSACTION_TOKENS,
             }
 
             info = await async_client.show(model=model)
@@ -72,14 +68,14 @@ class OllamaClient:
                 # 1. Track and yield thinking tokens up to MAX_THINKING_CHARS
                 thinking = getattr(chunk.message, "thinking", None)
                 if thinking:
-                    remaining = OllamaClient.MAX_THINKING_CHARS - thinking_chars
+                    remaining = MAX_THINKING_CHARS - thinking_chars
                     if remaining > 0:
                         allowed_slice = thinking[:remaining]
                         thinking_chars += len(allowed_slice)
                         yield allowed_slice, True
 
                     # If we hit the cap before the JSON response started, abort and fall back
-                    if thinking_chars >= OllamaClient.MAX_THINKING_CHARS and not content_started:
+                    if thinking_chars >= MAX_THINKING_CHARS and not content_started:
                         thinking_capped = True
                         await response.aclose()
                         break
@@ -92,7 +88,7 @@ class OllamaClient:
             # 3. Fallback: If thinking hit the 8192-char cap, re-run without thinking
             # so the caller still receives a complete JSON response instead of empty content.
             if thinking_capped and not content_started:
-                rich_print(f"[dim]Model {model} exceeded {OllamaClient.MAX_THINKING_CHARS} thinking chars; falling back to think=False.[/dim]")
+                rich_print(f"[dim]Model {model} exceeded {MAX_THINKING_CHARS} thinking chars; falling back to think=False.[/dim]")
     
                 fallback_response = await async_client.chat(
                     model=model,

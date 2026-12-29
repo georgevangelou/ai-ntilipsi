@@ -7,6 +7,8 @@ models:
 
 settings:
   token_limit: 64000
+  max_thinking_chars: 16000
+  max_response_chars: 24000
   user_prompt_history_file: "user_prompt.history"
   ignored_dirs:
     - ".git"

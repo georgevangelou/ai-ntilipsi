@@ -70,5 +70,15 @@ _registry = ModelRegistry(CONFIG)
 # Exporting registry for more flexible access
 MODELS = _registry
 
-TOKEN_LIMIT = CONFIG['settings']['token_limit']
-IGNORED_DIRS = CONFIG['settings'].get('ignored_dirs', [])
+CHARS_PER_TOKEN    = 4 # Estimation
+MAX_THINKING_CHARS = CONFIG['settings'].get('max_thinking_chars', 16000)
+MAX_RESPONSE_CHARS = CONFIG['settings'].get('max_response_chars', 24000)
+TOKEN_LIMIT        = CONFIG['settings']['token_limit']
+IGNORED_DIRS       = CONFIG['settings'].get('ignored_dirs', [])
+
+
+MAX_THINKING_CHARS  = MAX_THINKING_CHARS
+MAX_THINKING_TOKENS = MAX_THINKING_CHARS / CHARS_PER_TOKEN
+MAX_RESPONSE_CHARS  = MAX_RESPONSE_CHARS
+MAX_RESPONSE_TOKENS = MAX_RESPONSE_CHARS / CHARS_PER_TOKEN
+MAX_TRANSACTION_TOKENS    = MAX_THINKING_TOKENS + MAX_RESPONSE_TOKENS # Cap for total tokens (thinking + response)
