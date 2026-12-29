@@ -17,7 +17,7 @@ from typing import Tuple
 from action_processor import ActionProcessor, ActionResponseError
 from autocomplete import UnifiedCompleter
 from chat_history import ChatHistory
-from config_manager import CONFIG, MODELS, SYSTEM_PROMPT, MAX_TRANSACTION_TOKENS
+from config_manager import CONFIG, MODELS, SYSTEM_PROMPT, MAX_SESSION_TOKENS
 from file_manager import FileManager
 from ollama_client import OllamaClient, OllamaClientError
 
@@ -32,7 +32,7 @@ class Assistant:
 
     def __init__(self):
         self.model = MODELS.default
-        self.history = ChatHistory(MAX_TRANSACTION_TOKENS)
+        self.history = ChatHistory(MAX_SESSION_TOKENS)
         self.file_manager = FileManager()
         self.action_processor = ActionProcessor(self.file_manager)
         self.history_log_path = Path.cwd() / "chat.history"
