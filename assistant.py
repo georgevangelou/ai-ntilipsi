@@ -17,7 +17,7 @@ from typing import Tuple
 from action_processor import ActionProcessor, ActionResponseError
 from autocomplete import UnifiedCompleter
 from chat_history import ChatHistory
-from config_manager import CONFIG, MODELS, SYSTEM_PROMPT, MAX_SESSION_TOKENS
+from config_manager import CONFIG, MODELS, SYSTEM_PROMPT, MAX_SESSION_TOKENS, CHARS_PER_TOKEN
 from file_manager import FileManager
 from ollama_client import OllamaClient, OllamaClientError
 
@@ -260,7 +260,7 @@ class Assistant:
             rich_print("\n[cyan]AI:[/cyan] ", end="", flush=True)
 
             full_response = ""
-            thinking_characters = 0
+            thinking_tokens = 0
             response_phase = ResponsePhaseTracker()
             displayed_status = None
             try:
@@ -275,11 +275,11 @@ class Assistant:
                     ):
                         response, is_thinking = chunk
                         if is_thinking:
-                            thinking_characters += len(response)
+                            thinking_tokens += len(response) / CHARS_PER_TOKEN
                             if not full_response:
                                 displayed_status = (
                                     f"Iteration {iteration}/{MAX_AGENT_ITERATIONS}: "
-                                    f"thinking ({thinking_characters:,} characters)..."
+                                    f"thinking ({int(thinking_tokens):,} tokens)..."
                                 )
                                 status.update(f"[dim]{displayed_status}[/dim]")
                         elif response:
@@ -310,7 +310,7 @@ class Assistant:
                 self._record_agent_diagnostic(
                     f"Model stream ended without response content on iteration "
                     f"{iteration}/{MAX_AGENT_ITERATIONS} "
-                    f"(thinking output: {thinking_characters:,} characters)."
+                    f"(thinking output: {int(thinking_tokens):,} tokens)."
                 )
                 return "failed"
 
