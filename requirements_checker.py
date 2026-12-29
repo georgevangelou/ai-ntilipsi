@@ -68,17 +68,16 @@ def check_requirements() -> None:
             rich_print("Please install (https://ollama.com/download) and start Ollama first")
 
         # Check for configured models
-        models_to_check = [MODELS.get(key) for key in MODELS.list_keys()]
-        
         rich_print("\n[cyan]Checking Model Availability...[/cyan]")
-        for model in set(models_to_check):
+        for key in MODELS.list_keys():
+            model = MODELS.get(key)
             if not model: continue
             try:
                 import ollama
                 info = ollama.show(model=model)
-                rich_print(f"  - [green]✓ {model}[/green] is available.")
+                rich_print(f"  - [green]✓ Option '{key}' ({model})[/green] is available.")
             except Exception:
-                rich_print(f"  - [red]✗ {model}[/red] is NOT available. Please run 'ollama pull {model}'")
+                rich_print(f"  - [red]✗ Option '{key}' ({model})[/red] is NOT available. Please run 'ollama pull {model}'")
 
     except FileNotFoundError:
         rich_print("[red]✗ Ollama binary not found![/red]")
