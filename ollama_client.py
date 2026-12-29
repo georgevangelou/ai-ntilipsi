@@ -2,7 +2,7 @@ import ollama
 from typing import AsyncGenerator, Dict, List, Tuple
 from rich import print as rich_print
 
-from config_manager import MAX_THINKING_CHARS, MAX_TRANSACTION_TOKENS
+from config_manager import MAX_THINKING_CHARS, MAX_TRANSACTION_TOKENS, MAX_SESSION_TOKENS
 
 
 class OllamaClientError(RuntimeError):
@@ -40,7 +40,8 @@ class OllamaClient:
                 "temperature": 0.2,       # Lower temperature lowers syntax variance and lowers second-guessing
                 "top_p": 0.9,
                 "repeat_penalty": 1.08,
-                "repeat_last_n": 2048,
+                "repeat_last_n": 256,
+                "num_ctx": MAX_SESSION_TOKENS,  
                 "num_predict": MAX_TRANSACTION_TOKENS,
             }
 
