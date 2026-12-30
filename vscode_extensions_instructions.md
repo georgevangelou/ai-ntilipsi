@@ -1,4 +1,4 @@
-#VS Code extensions instructions
+# VS Code extensions instructions
 
 ## Close Diff Tabs Fix
 
