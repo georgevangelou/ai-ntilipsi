@@ -35,7 +35,7 @@ class Assistant:
         self.history = ChatHistory(MAX_SESSION_TOKENS)
         self.file_manager = FileManager()
         self.action_processor = ActionProcessor(self.file_manager)
-        self.history_log_path = Path.cwd() / "chat.history"
+        self.history_log_path = Path.cwd() / ".history.chat"
         self.history.add_message("system", SYSTEM_PROMPT)
         self._save_history()
         self.is_thinking_allowed = True
@@ -87,7 +87,7 @@ class Assistant:
             rich_print(f"[red]Could not save {self.history_log_path}: {error}[/red]")
 
     def _record_agent_diagnostic(self, message: str) -> None:
-        """Persist why an agent request stopped so it is visible in chat.history."""
+        """Persist why an agent request stopped so it is visible in .history.chat."""
         rich_print(f"[yellow]{message}[/yellow]")
         self.history.add_context(
             f"=== AGENT REQUEST DIAGNOSTIC ===\n{message}\n==="
