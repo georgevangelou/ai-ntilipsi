@@ -86,10 +86,17 @@ class OllamaClient:
                     content_started = True
                     yield chunk.message.content, False
 
-            # 3. Fallback: If thinking hit the 8192-char cap, re-run without thinking
-            # so the caller still receives a complete JSON response instead of empty content.
-            if thinking_capped and not content_started:
-                rich_print(f"[dim]Model {model} exceeded {MAX_THINKING_CHARS} thinking chars; falling back to think=False.[/dim]")
+            # Retry a thinking-only or empty stream once without thinking enabled.
+            if not content_started:
+                reason = (
+                    f"exceeded {MAX_THINKING_CHARS} thinking characters"
+                    if thinking_capped
+                    else "ended without response content"
+                )
+                rich_print(
+                    f"[yellow]Model {model} {reason}; retrying once with "
+                    "thinking disabled.[/yellow]"
+                )
     
                 fallback_response = await async_client.chat(
                     model=model,
@@ -99,9 +106,16 @@ class OllamaClient:
                     format="json",
                     think=False,
                 )
+                fallback_content_started = False
                 async for chunk in fallback_response:
                     if hasattr(chunk, "message") and chunk.message.content:
+                        fallback_content_started = True
                         yield chunk.message.content, False
+                if not fallback_content_started:
+                    rich_print(
+                        f"[yellow]Model {model} returned no response content "
+                        "after the retry.[/yellow]"
+                    )
 
         except (ConnectionError, TimeoutError) as error:
             rich_print(f"[red]Network/Timeout error during Ollama chat: {error}[/red]")

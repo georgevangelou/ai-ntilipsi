@@ -25,6 +25,7 @@ NONE = "NONE"
 BREAK = "BREAK"
 CONTINUE = "CONTINUE"
 MAX_AGENT_ITERATIONS = 15
+MAX_RESPONSE_ATTEMPTS = 2
 
 
 class Assistant:
@@ -257,73 +258,107 @@ class Assistant:
     async def run_agent_request(self, attach_system_prompt: bool) -> str:
         """Continue model turns and return the request outcome."""
         for iteration in range(1, MAX_AGENT_ITERATIONS + 1):
-            rich_print("\n[cyan]AI:[/cyan] ", end="", flush=True)
+            messages = self.history.get_history(attach_system_prompt)
+            for response_attempt in range(MAX_RESPONSE_ATTEMPTS):
+                rich_print("\n[cyan]AI:[/cyan] ", end="", flush=True)
 
-            full_response = ""
-            thinking_tokens = 0
-            response_phase = ResponsePhaseTracker()
-            displayed_status = None
-            try:
-                with Status(
-                    f"[dim]Thinking (iteration {iteration}/{MAX_AGENT_ITERATIONS})...[/dim]",
-                    spinner="dots",
-                ) as status:
-                    messages = self.history.get_history(attach_system_prompt)
-                    
-                    async for chunk in OllamaClient.chat_stream(
-                        self.model, messages, self.is_thinking_allowed
-                    ):
-                        response, is_thinking = chunk
-                        if is_thinking:
-                            thinking_tokens += len(response) / CHARS_PER_TOKEN
-                            if not full_response:
-                                displayed_status = (
-                                    f"Iteration {iteration}/{MAX_AGENT_ITERATIONS}: "
-                                    f"thinking ({int(thinking_tokens):,} tokens)..."
+                full_response = ""
+                thinking_tokens = 0
+                response_phase = ResponsePhaseTracker()
+                displayed_status = None
+                try:
+                    with Status(
+                        f"[dim]Thinking (iteration {iteration}/"
+                        f"{MAX_AGENT_ITERATIONS})...[/dim]",
+                        spinner="dots",
+                    ) as status:
+                        async for chunk in OllamaClient.chat_stream(
+                            self.model, messages, self.is_thinking_allowed
+                        ):
+                            response, is_thinking = chunk
+                            if is_thinking:
+                                thinking_tokens += len(response) / CHARS_PER_TOKEN
+                                if not full_response:
+                                    displayed_status = (
+                                        f"Iteration {iteration}/"
+                                        f"{MAX_AGENT_ITERATIONS}: "
+                                        f"thinking ({int(thinking_tokens):,} tokens)..."
+                                    )
+                                    status.update(f"[dim]{displayed_status}[/dim]")
+                            elif response:
+                                full_response += response
+                                phase = response_phase.feed(response)
+                                phase_description = {
+                                    "message": "Writing message...",
+                                    "content": "Writing content...",
+                                    "actions": "Writing actions...",
+                                }.get(phase, "Generating response...")
+                                phase_status = (
+                                    f"Iteration {iteration}/"
+                                    f"{MAX_AGENT_ITERATIONS}: "
+                                    f"{phase_description}"
                                 )
-                                status.update(f"[dim]{displayed_status}[/dim]")
-                        elif response:
-                            full_response += response
-                            phase = response_phase.feed(response)
-                            phase_description = {
-                                "message": "Writing message...",
-                                "content": "Writing content...",
-                                "actions": "Writing actions...",
-                            }.get(phase, "Generating response...")
-                            phase_status = (
-                                f"Iteration {iteration}/{MAX_AGENT_ITERATIONS}: "
-                                f"{phase_description}"
-                            )
-                            if phase_status != displayed_status:
-                                displayed_status = phase_status
-                                status.update(f"[dim]{phase_status}[/dim]")
-            except OllamaClientError as error:
-                print()
-                self._record_agent_diagnostic(
-                    f"Model request failed on iteration {iteration}/"
-                    f"{MAX_AGENT_ITERATIONS}: {error}"
-                )
-                return "failed"
+                                if phase_status != displayed_status:
+                                    displayed_status = phase_status
+                                    status.update(f"[dim]{phase_status}[/dim]")
+                except OllamaClientError as error:
+                    print()
+                    self._record_agent_diagnostic(
+                        f"Model request failed on iteration {iteration}/"
+                        f"{MAX_AGENT_ITERATIONS}, attempt "
+                        f"{response_attempt + 1}/{MAX_RESPONSE_ATTEMPTS}: {error}"
+                    )
+                    return "failed"
 
-            print()
-            if not full_response:
-                self._record_agent_diagnostic(
-                    f"Model stream ended without response content on iteration "
-                    f"{iteration}/{MAX_AGENT_ITERATIONS} "
-                    f"(thinking output: {int(thinking_tokens):,} tokens)."
-                )
-                return "failed"
+                print()
+                if not full_response:
+                    self._record_agent_diagnostic(
+                        f"Model {self.model} returned no response content on "
+                        f"iteration {iteration}/{MAX_AGENT_ITERATIONS} after "
+                        f"one retry with thinking disabled "
+                        f"(initial thinking estimate: "
+                        f"{int(thinking_tokens):,} tokens)."
+                    )
+                    return "failed"
+
+                try:
+                    parsed_response = self.action_processor.parse_response(
+                        full_response
+                    )
+                except ActionResponseError as error:
+                    if response_attempt + 1 < MAX_RESPONSE_ATTEMPTS:
+                        messages = [
+                            *messages,
+                            {"role": "assistant", "content": full_response},
+                            {
+                                "role": "user",
+                                "content": (
+                                    "Your previous response failed validation: "
+                                    f"{error} Return only one complete JSON "
+                                    "object with a string \"message\" field "
+                                    "and an \"actions\" array. Do not include "
+                                    "markdown fences or text outside the JSON."
+                                ),
+                            },
+                        ]
+                        rich_print(
+                            "[yellow]The model response was invalid; retrying "
+                            "once with a JSON repair prompt.[/yellow]"
+                        )
+                        continue
+
+                    self._record_agent_diagnostic(
+                        f"Model {self.model} returned an invalid response "
+                        f"twice on iteration {iteration}/"
+                        f"{MAX_AGENT_ITERATIONS} "
+                        f"(response length: {len(full_response)} characters): "
+                        f"{error}"
+                    )
+                    return "failed"
+                break
 
             self.history.add_message("assistant", full_response)
             self._save_history()
-            try:
-                parsed_response = self.action_processor.parse_response(full_response)
-            except ActionResponseError as error:
-                self._record_agent_diagnostic(
-                    f"Invalid model response on iteration {iteration}/"
-                    f"{MAX_AGENT_ITERATIONS}: {error}"
-                )
-                return "failed"
 
             conversation_text = parsed_response["message"]
             if conversation_text:
