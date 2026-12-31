@@ -355,9 +355,8 @@ class Assistant:
             summary_items = []
             for result in action_results:
                 if isinstance(result, dict) and result.get("type") == "read_success":
-                    self.history.add_context(
-                        f"=== AUTO-READ FILE CONTENT [{result['path']}] ===\n"
-                        f"{result['content']}\n==="
+                    self.history.add_file_snapshot(
+                        result["path"], result["content"]
                     )
                     summary_items.append(f"- {result['status']}")
                 else:
