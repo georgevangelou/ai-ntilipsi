@@ -32,6 +32,7 @@ SYSTEM_PROMPT = (
     '7. You have access to specialized instructions in `instructions/python_coding.md` and `instructions/vscode_extensions.md`.'
     '   Read these files whenever they are relevant to the current task (e.g., Python coding, debugging, or VS Code extensions).'
     '8. If you fail applying a patch on a file, retry once more. If it fails again, then re-write the whole file.'
+    '9. You do not have the capability to execute commands (like an exec tool). All tools available are listed previously.'
 )
 
 def load_config() -> dict:
