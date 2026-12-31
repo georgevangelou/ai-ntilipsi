@@ -28,7 +28,8 @@ class ActionProcessor:
             data = json.loads(clean_response)
         except json.JSONDecodeError as error:
             raise ActionResponseError(
-                f"Model response is not valid JSON: {error.msg}."
+                f"Model response is not valid JSON at line {error.lineno}, "
+                f"column {error.colno}: {error.msg}."
             ) from error
 
         if not isinstance(data, dict):
