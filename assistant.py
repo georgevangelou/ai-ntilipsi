@@ -35,7 +35,7 @@ class Assistant:
         self.history = ChatHistory(MAX_SESSION_TOKENS)
         self.file_manager = FileManager()
         self.action_processor = ActionProcessor(self.file_manager)
-        self.history_log_path = Path.cwd() / ".history.chat"
+        self.history_log_path = Path.cwd() / CONFIG['settings']['chat_history_file']
         self.history.add_message("system", SYSTEM_PROMPT)
         self._save_history()
         self.is_thinking_allowed = True

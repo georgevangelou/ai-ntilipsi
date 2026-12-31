@@ -10,6 +10,7 @@ settings:
   max_response_tokens: 6000
   max_session_tokens: 64000
   user_prompt_history_file: ".history.user_prompt"
+  chat_history_file: ".history.chat"
   ignored_dirs:
     - ".git"
     - "__pycache__"
